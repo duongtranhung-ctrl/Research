@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HAG — Phân Tích BCTC Q1/2026</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #0a1628; --surface: #0f2035; --surface2: #152844;
+    --border: #1e3a5f; --accent: #2196F3; --accent2: #00BCD4;
+    --gold: #FFC107; --pos: #4CAF50; --neg: #F44336;
+    --warn: #FF9800; --text: #E8F4FD; --muted: #7BA7C4;
+    --red-bg: rgba(244,67,54,0.12); --green-bg: rgba(76,175,80,0.12);
+    --yellow-bg: rgba(255,193,7,0.12);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: 'Segoe UI', Arial, sans-serif; font-size: 13px; line-height: 1.5; }
+
+  /* HEADER */
+  .header { background: linear-gradient(135deg, #0d1f3c 0%, #1a3c6e 100%); padding: 18px 24px; border-bottom: 2px solid var(--accent); }
+  .header h1 { font-size: 20px; font-weight: 700; color: #fff; letter-spacing: 0.5px; }
+  .header .sub { font-size: 11px; color: var(--muted); margin-top: 4px; }
+  .header-meta { display: flex; gap: 16px; margin-top: 10px; flex-wrap: wrap; }
+  .tag { background: rgba(33,150,243,0.2); border: 1px solid var(--accent); color: var(--accent2); padding: 2px 10px; border-radius: 12px; font-size: 11px; font-weight: 600; }
+
+  /* VERDICT */
+  .verdict { background: linear-gradient(90deg, #7B5A00, #B8860B, #7B5A00); padding: 12px 24px; display: flex; align-items: center; justify-content: space-between; }
+  .verdict-label { font-size: 18px; font-weight: 800; color: #FFF8DC; letter-spacing: 1px; }
+  .verdict-sub { font-size: 11px; color: #FFE082; }
+
+  /* MAIN LAYOUT */
+  .main { padding: 16px 20px; }
+
+  /* KPI CARDS */
+  .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 16px; }
+  .kpi-card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; position: relative; overflow: hidden; }
+  .kpi-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px; }
+  .kpi-card.green::before { background: var(--pos); }
+  .kpi-card.red::before { background: var(--neg); }
+  .kpi-card.yellow::before { background: var(--gold); }
+  .kpi-card.blue::before { background: var(--accent); }
+  .kpi-label { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px; }
+  .kpi-value { font-size: 22px; font-weight: 700; }
+  .kpi-value.pos { color: var(--pos); }
+  .kpi-value.neg { color: var(--neg); }
+  .kpi-value.warn { color: var(--gold); }
+  .kpi-value.blue { color: var(--accent2); }
+  .kpi-change { font-size: 10px; margin-top: 4px; }
+  .kpi-change.up { color: var(--pos); }
+  .kpi-change.down { color: var(--neg); }
+  .kpi-change.neutral { color: var(--muted); }
+
+  /* GRID LAYOUT */
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px; }
+  .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; margin-bottom: 14px; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 16px; }
+  .card-title { font-size: 12px; font-weight: 700; color: var(--accent2); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 12px; border-bottom: 1px solid var(--border); padding-bottom: 8px; }
+  .chart-container { position: relative; height: 200px; }
+  .chart-container-sm { position: relative; height: 160px; }
+  .chart-container-lg { position: relative; height: 240px; }
+
+  /* TABLES */
+  table { width: 100%; border-collapse: collapse; font-size: 11px; }
+  th { background: var(--surface2); color: var(--muted); text-transform: uppercase; font-size: 9px; letter-spacing: 0.5px; padding: 7px 8px; text-align: left; border-bottom: 1px solid var(--border); }
+  td { padding: 6px 8px; border-bottom: 1px solid rgba(30,58,95,0.5); }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: rgba(33,150,243,0.05); }
+  .subtotal td { background: rgba(33,150,243,0.08); font-weight: 600; }
+  .total td { background: var(--surface2); font-weight: 700; color: #fff; }
+  .num { text-align: right; font-family: 'Courier New', monospace; }
+  .pos-num { color: var(--pos); }
+  .neg-num { color: var(--neg); }
+  .warn-num { color: var(--gold); }
+  .muted-num { color: var(--muted); }
+
+  /* ANOMALY */
+  .anomaly-item { padding: 8px 12px; border-radius: 6px; margin-bottom: 6px; display: flex; align-items: flex-start; gap: 10px; }
+  .anomaly-item.red { background: var(--red-bg); border-left: 3px solid var(--neg); }
+  .anomaly-item.yellow { background: var(--yellow-bg); border-left: 3px solid var(--gold); }
+  .anomaly-item.green { background: var(--green-bg); border-left: 3px solid var(--pos); }
+  .anomaly-icon { font-size: 14px; flex-shrink: 0; }
+  .anomaly-text { font-size: 11px; line-height: 1.4; }
+  .anomaly-text strong { display: block; margin-bottom: 2px; }
+
+  /* SCENARIO */
+  .scenario-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .scenario-card { border-radius: 8px; padding: 14px; }
+  .scenario-card.bear { background: rgba(244,67,54,0.1); border: 1px solid rgba(244,67,54,0.3); }
+  .scenario-card.base { background: rgba(255,193,7,0.1); border: 1px solid rgba(255,193,7,0.3); }
+  .scenario-card.bull { background: rgba(76,175,80,0.1); border: 1px solid rgba(76,175,80,0.3); }
+  .scenario-title { font-size: 13px; font-weight: 700; margin-bottom: 8px; }
+  .scenario-title.bear { color: var(--neg); }
+  .scenario-title.base { color: var(--gold); }
+  .scenario-title.bull { color: var(--pos); }
+  .scenario-row { font-size: 10px; color: var(--muted); margin-top: 4px; }
+  .scenario-val { color: var(--text); font-weight: 600; }
+
+  /* RATIO TABLE */
+  .ratio-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .ratio-section-title { font-size: 10px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; padding: 4px 0; border-bottom: 1px solid var(--border); margin-bottom: 4px; margin-top: 8px; }
+  .ratio-row { display: flex; justify-content: space-between; align-items: center; padding: 4px 0; font-size: 11px; border-bottom: 1px solid rgba(30,58,95,0.3); }
+  .ratio-name { color: var(--muted); }
+  .ratio-val { font-weight: 700; }
+
+  /* FOOTER */
+  .footer { background: var(--surface2); border-top: 1px solid var(--border); padding: 10px 20px; font-size: 9px; color: var(--muted); text-align: center; margin-top: 16px; }
+
+  .section-divider { height: 1px; background: var(--border); margin: 6px 0 14px 0; }
+
+  .highlight-box { background: rgba(33,150,243,0.08); border: 1px solid rgba(33,150,243,0.25); border-radius: 6px; padding: 10px 14px; margin-bottom: 12px; font-size: 11px; line-height: 1.6; }
+  .highlight-box strong { color: var(--accent2); }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<div class="header">
+  <h1>🏦 HOÀNG ANH GIA LAI (HAG) — PHÂN TÍCH BCTC HỢP NHẤT Q1/2026</h1>
+  <div class="sub">Đơn vị: Tỷ VND · Nguồn: BCTC Hợp nhất Q1/2026 (VAS – Thông tư 200) · Lập: 15/05/2026</div>
+  <div class="header-meta">
+    <span class="tag">HOSE: HAG</span>
+    <span class="tag">Nông nghiệp / BĐS</span>
+    <span class="tag">Q1/2026</span>
+    <span class="tag">VAS – TT200</span>
+    <span class="tag">Hợp nhất</span>
+  </div>
+</div>
+
+<!-- VERDICT -->
+<div class="verdict">
+  <div>
+    <div class="verdict-label">⚖️ VERDICT: THEO DÕI / NEUTRAL → TÍCH CỰC</div>
+    <div class="verdict-sub">Chờ xác nhận 2 quý tiếp theo · Target tích lũy: 8.000–9.000 VND/cp</div>
+  </div>
+  <div style="text-align:right; font-size:11px; color:#FFE082;">
+    D/E: 0,64x ↓ &nbsp;|&nbsp; LNTT: +199% YoY &nbsp;|&nbsp; Nợ giảm 2.657 tỷ/quý
+  </div>
+</div>
+
+<div class="main">
+
+<!-- KPI CARDS -->
+<div class="kpi-grid" style="margin-top:16px;">
+  <div class="kpi-card green">
+    <div class="kpi-label">LNTT Q1/2026</div>
+    <div class="kpi-value pos">1.162,7 tỷ</div>
+    <div class="kpi-change up">▲ +199% so Q1/2025 (388,5 tỷ)</div>
+  </div>
+  <div class="kpi-card green">
+    <div class="kpi-label">Tổng Nợ Giảm</div>
+    <div class="kpi-value pos">−2.657 tỷ</div>
+    <div class="kpi-change up">12.919 → 10.262 tỷ (D/E: 0,64x)</div>
+  </div>
+  <div class="kpi-card yellow">
+    <div class="kpi-label">Current Ratio</div>
+    <div class="kpi-value warn">0,93x</div>
+    <div class="kpi-change down">⚠ Dưới ngưỡng an toàn 1,0x</div>
+  </div>
+  <div class="kpi-card red">
+    <div class="kpi-label">Cash Ratio</div>
+    <div class="kpi-value neg">0,04x</div>
+    <div class="kpi-change down">🔴 Tiền 332 tỷ / Nợ NH 8.373 tỷ</div>
+  </div>
+  <div class="kpi-card green">
+    <div class="kpi-label">LNST CTM</div>
+    <div class="kpi-value pos">1.125,6 tỷ</div>
+    <div class="kpi-change up">▲ +205% YoY</div>
+  </div>
+  <div class="kpi-card green">
+    <div class="kpi-label">VCSH Tăng</div>
+    <div class="kpi-value pos">+1.779 tỷ</div>
+    <div class="kpi-change up">14.183 → 15.962 tỷ</div>
+  </div>
+  <div class="kpi-card green">
+    <div class="kpi-label">LCT HĐKD</div>
+    <div class="kpi-value pos">+144,6 tỷ</div>
+    <div class="kpi-change up">vs −187 tỷ Q1/2025 · Đảo chiều!</div>
+  </div>
+  <div class="kpi-card blue">
+    <div class="kpi-label">LNST Lũy kế</div>
+    <div class="kpi-value blue">+2.663 tỷ</div>
+    <div class="kpi-change up">vs −43,9 tỷ · Cột mốc lịch sử!</div>
+  </div>
+</div>
+
+<!-- KEY INSIGHT BOX -->
+<div class="highlight-box">
+  ⚠️ <strong>Key Insight:</strong> LNTT 1.162,7 tỷ nhưng ~70% đến từ <strong>thu nhập HĐTC phi tiền mặt (~820 tỷ — miễn giảm nợ)</strong>.
+  LN HĐKD core (LCTT-basis) chỉ khoảng 318 tỷ. Cash conversion = 12,4%.
+  <strong>Chất lượng lợi nhuận thấp</strong> — nhà đầu tư không nên extrapolate Q1 sang cả năm.
+</div>
+
+<!-- CHARTS ROW 1 -->
+<div class="grid-3">
+  <div class="card">
+    <div class="card-title">📊 KQKD So sánh (Tỷ VND)</div>
+    <div class="chart-container-sm">
+      <canvas id="chartKQKD"></canvas>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-title">📉 Cơ cấu Nợ (Tỷ VND)</div>
+    <div class="chart-container-sm">
+      <canvas id="chartNo"></canvas>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-title">💰 Lưu chuyển tiền tệ Q1/2026 (Tỷ)</div>
+    <div class="chart-container-sm">
+      <canvas id="chartLCTT"></canvas>
+    </div>
+  </div>
+</div>
+
+<!-- TABLES ROW -->
+<div class="grid-2">
+  <!-- KQKD Table -->
+  <div class="card">
+    <div class="card-title">📋 Kết quả HĐKD (Tỷ VND)</div>
+    <table>
+      <tr><th>Khoản mục</th><th class="num">Q1/2026</th><th class="num">Q1/2025</th><th class="num">±%</th></tr>
+      <tr><td>Doanh thu thuần</td><td class="num">1.380,6</td><td class="num muted-num">1.381,0</td><td class="num warn-num">~0%</td></tr>
+      <tr><td>Giá vốn hàng bán</td><td class="num neg-num">(1.045,0)</td><td class="num muted-num">(1.060,0)</td><td class="num pos-num">−1,4%</td></tr>
+      <tr class="subtotal"><td>Lợi nhuận gộp</td><td class="num pos-num">335,6</td><td class="num muted-num">321,0</td><td class="num pos-num">+4,5%</td></tr>
+      <tr><td>DT hoạt động TC <span style="color:var(--neg);font-size:9px;">⚠ NON-CASH</span></td><td class="num warn-num">820,0</td><td class="num muted-num">87,0</td><td class="num pos-num">+843%</td></tr>
+      <tr><td>Chi phí tài chính (lãi vay)</td><td class="num neg-num">(160,9)</td><td class="num muted-num">(143,0)</td><td class="num neg-num">+12,5%</td></tr>
+      <tr><td>Chi phí bán hàng + QLDN</td><td class="num neg-num">(134,0)</td><td class="num muted-num">(127,0)</td><td class="num neg-num">+5,5%</td></tr>
+      <tr class="subtotal"><td>LN từ HĐKD</td><td class="num pos-num">860,7</td><td class="num muted-num">138,0</td><td class="num pos-num">+524%</td></tr>
+      <tr><td>Thu nhập / chi phí khác (net)</td><td class="num">312,0</td><td class="num muted-num">250,5</td><td class="num pos-num">+24,6%</td></tr>
+      <tr class="total"><td>LN trước thuế (LNTT)</td><td class="num pos-num">1.162,7</td><td class="num muted-num">388,5</td><td class="num pos-num">+199%</td></tr>
+      <tr><td>Thuế TNDN (net)</td><td class="num pos-num">10,1</td><td class="num muted-num">(19,0)</td><td class="num">—</td></tr>
+      <tr class="total"><td>LNST (CTM)</td><td class="num pos-num">1.125,6</td><td class="num muted-num">349,8</td><td class="num pos-num">+222%</td></tr>
+      <tr><td style="color:var(--muted);font-style:italic;">  LNST NCI</td><td class="num pos-num" style="color:var(--muted)">47,2</td><td class="num muted-num">19,7</td><td class="num muted-num">+140%</td></tr>
+    </table>
+  </div>
+
+  <!-- CĐKT Table -->
+  <div class="card">
+    <div class="card-title">🏦 Bảng Cân Đối Kế Toán (Tỷ VND)</div>
+    <table>
+      <tr><th>Khoản mục</th><th class="num">31/03/2026</th><th class="num">31/12/2025</th><th class="num">±</th></tr>
+      <tr class="total"><td>TỔNG TÀI SẢN</td><td class="num">26.223,3</td><td class="num muted-num">26.381,6</td><td class="num neg-num">−158</td></tr>
+      <tr><td>&nbsp; TSNH</td><td class="num">7.791,5</td><td class="num muted-num">8.214,8</td><td class="num neg-num">−423</td></tr>
+      <tr><td>&nbsp;&nbsp; Tiền & TĐT</td><td class="num neg-num">332,4</td><td class="num muted-num">479,5</td><td class="num neg-num">−147</td></tr>
+      <tr><td>&nbsp;&nbsp; Đầu tư TC NH</td><td class="num">4.450,8</td><td class="num muted-num">4.463,8</td><td class="num muted-num">−13</td></tr>
+      <tr><td>&nbsp;&nbsp; Hàng tồn kho <span style="color:var(--gold);font-size:9px;">⚠ +3,9x</span></td><td class="num warn-num">213,7</td><td class="num muted-num">54,5</td><td class="num warn-num">+159</td></tr>
+      <tr><td>&nbsp; TSDH</td><td class="num">18.431,8</td><td class="num muted-num">18.166,8</td><td class="num pos-num">+265</td></tr>
+      <tr><td>&nbsp;&nbsp; BĐS đầu tư <span style="color:var(--gold);font-size:9px;">⚠ tăng 631</span></td><td class="num warn-num">9.070,0</td><td class="num muted-num">8.438,7</td><td class="num warn-num">+631</td></tr>
+      <tr class="total"><td>TỔNG NỢ <span style="color:var(--pos);font-size:10px;">▼ GIẢM MẠNH</span></td><td class="num pos-num">10.261,8</td><td class="num muted-num">12.919,0</td><td class="num pos-num">−2.657</td></tr>
+      <tr><td>&nbsp; Nợ ngắn hạn</td><td class="num neg-num">8.372,5</td><td class="num muted-num">10.119,4</td><td class="num pos-num">−1.747</td></tr>
+      <tr><td>&nbsp;&nbsp; Vay ngắn hạn</td><td class="num">5.371,0</td><td class="num muted-num">6.472,0</td><td class="num pos-num">−1.101</td></tr>
+      <tr><td>&nbsp; Nợ dài hạn</td><td class="num">1.889,2</td><td class="num muted-num">2.079,6</td><td class="num pos-num">−190</td></tr>
+      <tr class="total"><td>VCSH <span style="color:var(--pos);font-size:10px;">▲ TĂNG</span></td><td class="num pos-num">15.961,5</td><td class="num muted-num">14.182,6</td><td class="num pos-num">+1.779</td></tr>
+      <tr><td>&nbsp; LNST lũy kế <span style="color:var(--pos);font-size:9px;">ĐẢO CHIỀU!</span></td><td class="num pos-num">2.663,1</td><td class="num neg-num">(43,9)</td><td class="num pos-num">+2.707</td></tr>
+    </table>
+  </div>
+</div>
+
+<!-- ANOMALY + RATIOS -->
+<div class="grid-2">
+  <div class="card">
+    <div class="card-title">🚨 Phát Hiện Bất Thường (Anomaly Detection)</div>
+    <div class="anomaly-item red">
+      <div class="anomaly-icon">🔴</div>
+      <div class="anomaly-text"><strong>Cash Ratio = 0,04x · Current Ratio = 0,93x</strong>Thanh khoản ngắn hạn cực kỳ căng thẳng. Tiền 332 tỷ / Nợ NH 8.373 tỷ. Rủi ro call nợ.</div>
+    </div>
+    <div class="anomaly-item red">
+      <div class="anomaly-icon">🔴</div>
+      <div class="anomaly-text"><strong>LN HĐTC phi tiền mặt ~820 tỷ (70% LNTT)</strong>Thu nhập miễn giảm nợ không lặp lại Q2-Q4. Cash conversion chỉ 12,4%.</div>
+    </div>
+    <div class="anomaly-item red">
+      <div class="anomaly-icon">🔴</div>
+      <div class="anomaly-text"><strong>LCT HĐKD +145 tỷ vs LNST +1.173 tỷ</strong>Chất lượng lợi nhuận thấp. Phần lớn là accrual income, không phải tiền mặt.</div>
+    </div>
+    <div class="anomaly-item yellow">
+      <div class="anomaly-icon">🟡</div>
+      <div class="anomaly-text"><strong>HTK tăng 3,9x: 54,5 → 213,7 tỷ</strong>Tích trữ mùa vụ hay chậm tiêu thụ? Cần xác nhận Q2/2026.</div>
+    </div>
+    <div class="anomaly-item yellow">
+      <div class="anomaly-icon">🟡</div>
+      <div class="anomaly-text"><strong>BĐS đầu tư tăng 631 tỷ khi tiền giảm</strong>Tái định giá FVTPL hay mua mới? Rủi ro impairment tương lai.</div>
+    </div>
+    <div class="anomaly-item yellow">
+      <div class="anomaly-icon">🟡</div>
+      <div class="anomaly-text"><strong>LCT HĐDT dương bất thường: +615,9 tỷ</strong>Thu hồi đầu tư 633 tỷ. Tính bền vững cần theo dõi.</div>
+    </div>
+    <div class="anomaly-item green">
+      <div class="anomaly-icon">🟢</div>
+      <div class="anomaly-text"><strong>Deleveraging kỷ lục: −2.657 tỷ/quý</strong>D/E: 0,91x → 0,64x. Tốc độ trả nợ chưa từng thấy trong lịch sử HAG gần đây.</div>
+    </div>
+    <div class="anomaly-item green">
+      <div class="anomaly-icon">🟢</div>
+      <div class="anomaly-text"><strong>LNST lũy kế: −43,9 → +2.663,1 tỷ</strong>Cột mốc lịch sử. Tiền đề pháp lý để chi cổ tức trong tương lai.</div>
+    </div>
+  </div>
+
+  <!-- RATIOS -->
+  <div class="card">
+    <div class="card-title">📐 Tỷ Số Tài Chính</div>
+    <div class="ratio-grid">
+      <div>
+        <div class="ratio-section-title">SINH LỜI</div>
+        <div class="ratio-row"><span class="ratio-name">ROE (annualized)</span><span class="ratio-val pos-num">29,9%</span></div>
+        <div class="ratio-row"><span class="ratio-name">ROA (annualized)</span><span class="ratio-val pos-num">17,8%</span></div>
+        <div class="ratio-row"><span class="ratio-name">Biên LN gộp</span><span class="ratio-val">24,3%</span></div>
+        <div class="ratio-row"><span class="ratio-name">Biên LNTT/DT</span><span class="ratio-val warn-num">84,2% ⚠</span></div>
+
+        <div class="ratio-section-title">ĐÒN BẨY</div>
+        <div class="ratio-row"><span class="ratio-name">D/E Ratio</span><span class="ratio-val pos-num">0,64x ↓</span></div>
+        <div class="ratio-row"><span class="ratio-name">Nợ / Tổng TS</span><span class="ratio-val pos-num">39,1% ↓</span></div>
+        <div class="ratio-row"><span class="ratio-name">Interest Coverage</span><span class="ratio-val warn-num">2,0x (core)</span></div>
+        <div class="ratio-row"><span class="ratio-name">Chi phí lãi vay</span><span class="ratio-val">160,9 tỷ</span></div>
+      </div>
+      <div>
+        <div class="ratio-section-title">THANH KHOẢN</div>
+        <div class="ratio-row"><span class="ratio-name">Current Ratio</span><span class="ratio-val neg-num">0,93x 🔴</span></div>
+        <div class="ratio-row"><span class="ratio-name">Quick Ratio</span><span class="ratio-val neg-num">0,90x 🔴</span></div>
+        <div class="ratio-row"><span class="ratio-name">Cash Ratio</span><span class="ratio-val neg-num">0,04x 🔴</span></div>
+
+        <div class="ratio-section-title">ĐỊNH GIÁ / CỔ PHIẾU</div>
+        <div class="ratio-row"><span class="ratio-name">BVPS</span><span class="ratio-val">12.598 đ/cp</span></div>
+        <div class="ratio-row"><span class="ratio-name">EPS Q1/2026</span><span class="ratio-val pos-num">888 đ/cp</span></div>
+        <div class="ratio-row"><span class="ratio-name">EPS annualized</span><span class="ratio-val warn-num">3.552 đ ⚠</span></div>
+        <div class="ratio-row"><span class="ratio-name">Số CP lưu hành</span><span class="ratio-val">~1.267,5 tr.</span></div>
+
+        <div class="ratio-section-title">HIỆU QUẢ</div>
+        <div class="ratio-row"><span class="ratio-name">Vòng quay TS</span><span class="ratio-val muted-num">0,05x (thấp)</span></div>
+        <div class="ratio-row"><span class="ratio-name">Asset-heavy ratio</span><span class="ratio-val muted-num">Nông nghiệp</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- SCENARIOS + CHARTS ROW 2 -->
+<div class="grid-2">
+  <div class="card">
+    <div class="card-title">🎯 3 Kịch Bản Dự Báo 2026</div>
+    <div class="scenario-grid">
+      <div class="scenario-card bear">
+        <div class="scenario-title bear">🐻 Bi Quan (20%)</div>
+        <div class="scenario-row">LNTT: <span class="scenario-val">~800 tỷ</span></div>
+        <div class="scenario-row">DT: <span class="scenario-val">~5.200 tỷ</span></div>
+        <div class="scenario-row">Nợ cuối 2026: <span class="scenario-val">~9.500 tỷ</span></div>
+        <div style="font-size:10px; color:var(--muted); margin-top:8px;">Không còn miễn giảm nợ, thanh khoản buộc bán TS, nông nghiệp trì trệ</div>
+      </div>
+      <div class="scenario-card base">
+        <div class="scenario-title base">📊 Cơ Sở (55%)</div>
+        <div class="scenario-row">LNTT: <span class="scenario-val">~1.800 tỷ</span></div>
+        <div class="scenario-row">DT: <span class="scenario-val">~5.500 tỷ</span></div>
+        <div class="scenario-row">Nợ cuối 2026: <span class="scenario-val">~8.500 tỷ</span></div>
+        <div style="font-size:10px; color:var(--muted); margin-top:8px;">Tiếp tục tái cơ cấu nợ 1-2 đợt, nông nghiệp phục hồi từng bước</div>
+      </div>
+      <div class="scenario-card bull">
+        <div class="scenario-title bull">🐂 Lạc Quan (25%)</div>
+        <div class="scenario-row">LNTT: <span class="scenario-val">~2.500 tỷ</span></div>
+        <div class="scenario-row">DT: <span class="scenario-val">~5.800 tỷ</span></div>
+        <div class="scenario-row">Nợ cuối 2026: <span class="scenario-val">~7.000 tỷ</span></div>
+        <div style="font-size:10px; color:var(--muted); margin-top:8px;">Xử lý toàn bộ nợ xấu, giá nông sản tăng, BĐS đầu tư sinh lời</div>
+      </div>
+    </div>
+
+    <div style="margin-top: 14px;">
+      <div class="card-title">📌 Điểm Cần Theo Dõi</div>
+      <table>
+        <tr><th>#</th><th>Chỉ tiêu giám sát</th><th>Ngưỡng kích hoạt</th></tr>
+        <tr><td>1</td><td>LCT HĐKD Q2/2026</td><td>&gt; +200 tỷ = tích cực</td></tr>
+        <tr><td>2</td><td>Current Ratio Q2</td><td>&gt; 1,0x = thoát nguy hiểm</td></tr>
+        <tr><td>3</td><td>Tái cơ cấu nợ tiếp theo</td><td>Công bố lịch xử lý nợ còn lại</td></tr>
+        <tr><td>4</td><td>BĐS đầu tư tăng 631 tỷ</td><td>Thuyết minh nguồn gốc rõ ràng</td></tr>
+        <tr><td>5</td><td>HTK Q2</td><td>&lt; 150 tỷ = tiêu thụ bình thường</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">📊 Cơ Cấu VCSH & Tổng Nợ (Tỷ VND)</div>
+    <div class="chart-container">
+      <canvas id="chartBalance"></canvas>
+    </div>
+    <div class="card-title" style="margin-top:14px;">📈 LN Gộp & LNTT Trend</div>
+    <div class="chart-container-sm">
+      <canvas id="chartProfit"></canvas>
+    </div>
+  </div>
+</div>
+
+<!-- EXEC SUMMARY -->
+<div class="card" style="margin-bottom:14px;">
+  <div class="card-title">📋 Executive Summary</div>
+  <p style="font-size: 12px; line-height: 1.7; color: var(--text);">
+    HAG ghi nhận <strong>LNTT 1.162,7 tỷ VND trong Q1/2026 (+199% YoY)</strong>, tuy nhiên ~70% đến từ
+    <strong style="color:var(--warn)">thu nhập HĐTC phi tiền mặt (~820 tỷ — miễn giảm/cơ cấu lại nợ)</strong> — không lặp lại ở các quý tiếp theo.
+    Điểm nổi bật <strong style="color:var(--pos)">là nợ vay giảm kỷ lục 2.657 tỷ trong một quý</strong> (D/E: 0,91x → 0,64x) và
+    LNST lũy kế đảo chiều từ âm 43,9 tỷ lên dương 2.663 tỷ — cột mốc lịch sử sau nhiều năm thua lỗ.
+    LCT HĐKD lần đầu tiên dương (+144,6 tỷ) cho thấy hoạt động kinh doanh core đang phục hồi thực chất.
+    <br><br>
+    <strong style="color:var(--neg)">Rủi ro chính:</strong> (1) Thanh khoản cực eo hẹp — Cash Ratio 0,04x, Current Ratio 0,93x;
+    (2) Chất lượng LN thấp — cash conversion chỉ 12,4%; (3) BĐS đầu tư tăng 631 tỷ chưa rõ nguồn gốc;
+    (4) HTK tăng đột biến 3,9x cần theo dõi.
+    <br><br>
+    <strong>Khuyến cáo: THEO DÕI (Neutral → Tích cực)</strong> — Chờ xác nhận 2 quý tiếp theo về khả năng duy trì LCT HĐKD dương
+    và tiến độ tái cơ cấu nợ. Target tích lũy: <strong>8.000–9.000 VND/cp</strong> nếu Q2/2026 xác nhận xu hướng phục hồi bền vững.
+  </p>
+</div>
+
+</div><!-- /main -->
+
+<div class="footer">
+  Phân tích bởi hệ thống AI Phân Tích BCTC · Dữ liệu từ BCTC Hợp nhất Q1/2026 HAG (VAS – TT200) ·
+  Disclaimer: Không phải khuyến nghị mua/bán. NĐT tự chịu trách nhiệm quyết định đầu tư. ·
+  Lập: 15/05/2026
+</div>
+
+<script>
+const C = {
+  pos:'#4CAF50', neg:'#F44336', warn:'#FF9800', blue:'#2196F3', cyan:'#00BCD4',
+  muted:'#7BA7C4', bg:'#152844', border:'#1e3a5f', gold:'#FFC107',
+  posAlpha:'rgba(76,175,80,0.7)', negAlpha:'rgba(244,67,54,0.7)',
+  warnAlpha:'rgba(255,152,0,0.7)', blueAlpha:'rgba(33,150,243,0.7)',
+  cyanAlpha:'rgba(0,188,212,0.7)'
+};
+
+const chartDefaults = {
+  responsive: true, maintainAspectRatio: false,
+  plugins: { legend: { labels: { color: '#7BA7C4', font: { size: 10 } } } },
+  scales: {
+    x: { ticks: { color: '#7BA7C4', font: { size: 9 } }, grid: { color: 'rgba(30,58,95,0.5)' } },
+    y: { ticks: { color: '#7BA7C4', font: { size: 9 } }, grid: { color: 'rgba(30,58,95,0.5)' } }
+  }
+};
+
+// Chart 1: KQKD comparison
+new Chart(document.getElementById('chartKQKD'), {
+  type: 'bar',
+  data: {
+    labels: ['DT thuần', 'LN gộp', 'LN HĐTC', 'LNTT'],
+    datasets: [
+      { label: 'Q1/2026', data: [1380.6, 335.6, 820, 1162.7],
+        backgroundColor: [C.blueAlpha, C.posAlpha, C.warnAlpha, C.cyanAlpha], borderRadius: 4 },
+      { label: 'Q1/2025', data: [1381, 321, 87, 388.5],
+        backgroundColor: 'rgba(120,160,200,0.3)', borderRadius: 4 }
+    ]
+  },
+  options: { ...chartDefaults }
+});
+
+// Chart 2: Debt structure
+new Chart(document.getElementById('chartNo'), {
+  type: 'bar',
+  data: {
+    labels: ['31/12/2025', '31/03/2026'],
+    datasets: [
+      { label: 'Vay NH', data: [6472, 5371], backgroundColor: C.negAlpha, borderRadius: 4 },
+      { label: 'Vay DH', data: [2080, 1889], backgroundColor: 'rgba(255,87,34,0.6)', borderRadius: 4 },
+      { label: 'Nợ khác', data: [4367, 3002], backgroundColor: 'rgba(255,152,0,0.4)', borderRadius: 4 }
+    ]
+  },
+  options: { ...chartDefaults, scales: { ...chartDefaults.scales, x: { ...chartDefaults.scales.x, stacked: true }, y: { ...chartDefaults.scales.y, stacked: true } } }
+});
+
+// Chart 3: LCTT
+new Chart(document.getElementById('chartLCTT'), {
+  type: 'bar',
+  data: {
+    labels: ['HĐKD', 'HĐDT', 'HĐTC', 'Thuần'],
+    datasets: [
+      { label: 'Q1/2026', data: [144.6, 615.9, -1107.5, -347.1],
+        backgroundColor: [C.posAlpha, C.cyanAlpha, C.negAlpha, C.warnAlpha], borderRadius: 4 },
+      { label: 'Q1/2025', data: [-187.1, -172.7, 365.7, 165.9],
+        backgroundColor: 'rgba(120,160,200,0.3)', borderRadius: 4 }
+    ]
+  },
+  options: { ...chartDefaults }
+});
+
+// Chart 4: Balance sheet trend
+new Chart(document.getElementById('chartBalance'), {
+  type: 'bar',
+  data: {
+    labels: ['31/12/2025', '31/03/2026'],
+    datasets: [
+      { label: 'Tổng Nợ', data: [12919, 10262], backgroundColor: C.negAlpha, borderRadius: 4 },
+      { label: 'VCSH (CTM)', data: [13212, 14739], backgroundColor: C.posAlpha, borderRadius: 4 },
+      { label: 'Lợi ích NCI', data: [971, 1222], backgroundColor: C.blueAlpha, borderRadius: 4 }
+    ]
+  },
+  options: { ...chartDefaults, scales: { ...chartDefaults.scales, x: { ...chartDefaults.scales.x, stacked: true }, y: { ...chartDefaults.scales.y, stacked: true } } }
+});
+
+// Chart 5: Profit trend
+new Chart(document.getElementById('chartProfit'), {
+  type: 'line',
+  data: {
+    labels: ['Q1/2025', 'Q1/2026'],
+    datasets: [
+      { label: 'LN gộp', data: [321, 335.6], borderColor: C.blue, backgroundColor: 'rgba(33,150,243,0.1)', tension: 0.3, fill: true },
+      { label: 'LNTT', data: [388.5, 1162.7], borderColor: C.pos, backgroundColor: 'rgba(76,175,80,0.1)', tension: 0.3, fill: true }
+    ]
+  },
+  options: { ...chartDefaults }
+});
+</script>
+</body>
+</html>
